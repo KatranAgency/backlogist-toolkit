@@ -1,0 +1,115 @@
+#!/bin/sh
+# Pre-commit hook: runs build-lint (blocking) and doc-health (advisory).
+#
+# A commit is blocked when build-lint reports a failing check or does not run.
+# doc-health findings print a warning and never block.
+#
+# Install: copy this file to .git/hooks/pre-commit (see hooks/install-hooks.bat
+# or DEPLOY.md) and make it executable.
+#
+# Environment (all optional):
+#   QUALITY_KIT_DIR    directory with build-lint.py and doc-health.py
+#                      (default: <repo root>/quality-kit)
+#   QUALITY_META_DIR   scaffold directory name inside the repo (default: doc-meta)
+#   QUALITY_SKIP_DIRS  space-separated directory names to skip, e.g. "examples"
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$ROOT" ]; then
+    echo "pre-commit: not inside a git work tree" >&2
+    exit 1
+fi
+
+KIT="${QUALITY_KIT_DIR:-$ROOT/quality-kit}"
+META="${QUALITY_META_DIR:-doc-meta}"
+
+# python3 first; accept plain python only when it is Python 3.
+PY=$(command -v python3 2>/dev/null)
+if [ -z "$PY" ]; then
+    CAND=$(command -v python 2>/dev/null)
+    if [ -n "$CAND" ] && "$CAND" -c "import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)" 2>/dev/null; then
+        PY="$CAND"
+    fi
+fi
+
+echo "=== Pre-commit: Quality Gate ==="
+echo ""
+
+if [ -z "$PY" ]; then
+    echo "  FAIL: python3 not found, checks did not run"
+    echo "BLOCKED: install Python 3.10+ or remove the hook."
+    exit 1
+fi
+
+SKIP_ARGS=""
+for d in $QUALITY_SKIP_DIRS; do
+    SKIP_ARGS="$SKIP_ARGS --skip-dir $d"
+done
+
+FAIL=0
+
+echo "[1/2] build-lint..."
+if [ -f "$KIT/build-lint.py" ]; then
+    # shellcheck disable=SC2086
+    BL=$("$PY" "$KIT/build-lint.py" --project "$ROOT" $SKIP_ARGS --json 2>/dev/null)
+    if [ -z "$BL" ]; then
+        echo "  FAIL: build-lint did not run"
+        FAIL=1
+    else
+        ISSUES=$(printf '%s\n' "$BL" | "$PY" -c "
+import sys, json
+data = json.load(sys.stdin)
+fails = []
+for c in data.get('checks', []):
+    if not c.get('ok', True) and c['check'] not in ('console', 'todos', 'file_size'):
+        n = c.get('total_problems') or c.get('files_with_issues', 0)
+        fails.append(c['check'] + ': ' + str(n))
+if fails:
+    print('; '.join(fails))
+" 2>/dev/null)
+        if [ -n "$ISSUES" ]; then
+            echo "  FAIL: $ISSUES"
+            FAIL=1
+        else
+            echo "  PASS"
+        fi
+    fi
+else
+    echo "  FAIL: $KIT/build-lint.py not found"
+    FAIL=1
+fi
+
+echo "[2/2] doc-health..."
+if [ -f "$KIT/doc-health.py" ]; then
+    # shellcheck disable=SC2086
+    DH=$("$PY" "$KIT/doc-health.py" --project "$ROOT" --meta-dir "$META" $SKIP_ARGS --json 2>/dev/null)
+    if [ -z "$DH" ]; then
+        echo "  WARN: doc-health did not run (is $META/doc-registry.md present?)"
+    else
+        ISSUES=$(printf '%s\n' "$DH" | "$PY" -c "
+import sys, json
+data = json.load(sys.stdin)
+fails = []
+for c in data.get('checks', []):
+    if not c.get('ok', True) and c['check'] not in ('language', 'status_report', 'stale'):
+        fails.append(c['check'])
+if fails:
+    print('; '.join(fails))
+" 2>/dev/null)
+        if [ -n "$ISSUES" ]; then
+            echo "  WARN: $ISSUES (non-blocking)"
+        else
+            echo "  PASS"
+        fi
+    fi
+else
+    echo "  WARN: $KIT/doc-health.py not found"
+fi
+
+echo ""
+if [ "$FAIL" -ne 0 ]; then
+    echo "BLOCKED: fix the issues above before committing."
+    echo "Details: $PY $KIT/build-lint.py --project $ROOT"
+    exit 1
+fi
+
+echo "All checks passed."

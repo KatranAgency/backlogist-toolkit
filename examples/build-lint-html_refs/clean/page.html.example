@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html>
+<head><title>Sample</title></head>
+<body>
+<a href="sub/other.html">This target exists</a>
+</body>
+</html>

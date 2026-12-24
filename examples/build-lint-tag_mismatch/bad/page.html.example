@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html>
+<head><title>Sample</title></head>
+<body>
+<div><p>The paragraph is never closed</div>
+</body>
+</html>

@@ -1,0 +1,7 @@
+modules:
+  example:
+    code:
+      - "src/**/*.py"
+    docs:
+      - path: "docs/guide.md"
+        audience: "users"

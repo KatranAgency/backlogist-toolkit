@@ -1,0 +1,19 @@
+# doc-obligations.yaml -- code-to-doc mapping per module
+#
+# Format: modules.<name>.code = glob patterns for code files
+#         modules.<name>.docs = documents that must be updated with that code
+#
+# Read by: doc-obligations.py (and quality-gate.py when this file exists)
+# When code in a module is newer than its docs, doc-obligations reports a warning;
+# a listed document that does not exist is a failure.
+#
+# Replace the example module below with your own paths.
+
+modules:
+
+  example:
+    code:
+      - "src/**/*.py"
+    docs:
+      - path: "README.md"
+        audience: "users"

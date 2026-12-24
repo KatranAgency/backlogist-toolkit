@@ -1,0 +1,6 @@
+# Document Registry
+
+| Path | Purpose | Audience | Status |
+|------|---------|----------|--------|
+| doc-meta/doc-registry.md | Registry of tracked documents | maintainers | active |
+| note.md | A note that is listed | readers | active |

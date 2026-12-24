@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html>
+<head><title>Sample</title></head>
+<body>
+<a href="assets/missing.css">This target does not exist</a>
+</body>
+</html>

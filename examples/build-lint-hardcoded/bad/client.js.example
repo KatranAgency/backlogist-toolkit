@@ -1,0 +1,3 @@
+const endpoint = "http://localhost:3000/items";
+
+fetch(endpoint);
