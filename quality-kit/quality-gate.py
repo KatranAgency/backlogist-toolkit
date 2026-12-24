@@ -3,7 +3,8 @@
 Quality Gate - one command that runs the three checks and reports failures.
 
 Runs build-lint, doc-health and (when its config exists) doc-obligations on one
-project, prints only what failed to stderr.
+project, prints only what failed to stderr. Without doc-meta/doc-registry.md,
+doc-health is skipped with one SKIP line and the exit code is not affected.
 
 Project root: --project, else the nearest parent of the current directory that
 holds a .git entry, else the current directory.
@@ -113,8 +114,14 @@ def main():
                 count = check.get("total_problems") or check.get("total_hits") or check.get("files_with_issues", 0)
                 alerts.append(f"build-lint/{check['check']}: {count} issues")
 
-    # doc-health: needs <meta-dir>/doc-registry.md
-    dh, why = run_script("doc-health.py", skip_args + ["--meta-dir", args.meta_dir], project, args.timeout)
+    # doc-health: needs <meta-dir>/doc-registry.md. A project without the default
+    # scaffold skips it; a --meta-dir named explicitly must exist.
+    registry = os.path.join(project, args.meta_dir, "doc-registry.md")
+    if os.path.normpath(args.meta_dir) == DEFAULT_META_DIR and not os.path.lexists(registry):
+        print(f"SKIP doc-health.py: no {DEFAULT_META_DIR}/doc-registry.md", file=sys.stderr)
+        dh, why = {}, None
+    else:
+        dh, why = run_script("doc-health.py", skip_args + ["--meta-dir", args.meta_dir], project, args.timeout)
     if dh is None:
         not_run.append(f"doc-health.py ({why})")
     else:
